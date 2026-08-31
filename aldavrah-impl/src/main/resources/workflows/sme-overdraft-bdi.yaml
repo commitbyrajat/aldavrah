@@ -1,0 +1,93 @@
+apiVersion: orchestrator.ai/v1
+kind: AgenticWorkflow
+
+metadata:
+  name: sme-overdraft-bdi
+  version: 1
+  description: BDI workflow for guiding an SME overdraft application from login through submission.
+
+spec:
+  pattern: bdi
+
+  agents:
+    advisor:
+      ref: sme-overdraft-advisor
+
+  rag:
+    market:
+      ref: sme-overdraft-journey
+
+  tools:
+    smeOverdraftMcp:
+      type: mcp
+      gatewayUrl: ${SME_OVERDRAFT_MCP_GATEWAY_URL:http://localhost:4000/mcp}
+      target: sme-overdraft
+      requiredTools:
+        - login
+        - getapplication
+        - provideudyam
+        - providepersonaldetails
+        - uploadbankstatement
+        - completedocuments
+
+  patternConfig:
+    agent: advisor
+
+    beliefs:
+      persistence:
+        type: postgres
+      sources:
+        - type: input
+          key: mobileNumber
+        - type: input
+          key: panNumber
+        - type: input
+          key: applicationNumber
+        - type: input
+          key: udyamNumber
+        - type: input
+          key: personalDetails
+        - type: input
+          key: bankAccounts
+        - type: input
+          key: documentStatus
+        - type: rag
+          ref: sme-overdraft-journey
+
+    desires:
+      - id: locate-or-create-application
+        description: Use mobile and PAN to resume an in-progress application or start a new one.
+        priority: 100
+      - id: collect-udyam-and-sme-details
+        description: Capture Udyam number and retrieve SME details before personal data collection.
+        priority: 95
+      - id: collect-personal-and-bank-documents
+        description: Capture personal details and collect PAN-linked bank statement PDFs.
+        priority: 90
+      - id: calculate-net-worth
+        description: Calculate applicant net worth from all uploaded bank statements.
+        priority: 85
+      - id: submit-application
+        description: Generate an application number and submit only after documents are complete.
+        priority: 80
+
+    intentionSelection:
+      strategy: priority
+      maxActiveIntentions: 3
+
+    planning:
+      strategy: goap
+      maxPlanDepth: 6
+
+    execution:
+      maxIterations: 8
+      stopWhen:
+        type: application-submitted
+
+    observation:
+      updateBeliefs: true
+      eventTypes:
+        - BDI_BELIEF_UPDATED
+        - BDI_DESIRE_SELECTED
+        - BDI_INTENTION_CREATED
+        - SME_OVERDRAFT_TOOL_CALLED

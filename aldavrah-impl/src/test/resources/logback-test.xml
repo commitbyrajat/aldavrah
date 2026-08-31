@@ -1,0 +1,33 @@
+<configuration>
+  <property name="LOG_DIR" value="${aldavrah.impl.log-dir:-target/logs}"/>
+  <property name="LOG_FILE" value="${LOG_DIR}/aldavrah-impl-bdd.log"/>
+
+  <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <appender name="ROLLING_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+    <file>${LOG_FILE}</file>
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
+    </encoder>
+    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+      <fileNamePattern>${LOG_DIR}/aldavrah-impl-bdd.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+      <maxFileSize>${aldavrah.impl.log-max-file-size:-5MB}</maxFileSize>
+      <maxHistory>${aldavrah.impl.log-max-history:-14}</maxHistory>
+      <totalSizeCap>${aldavrah.impl.log-total-size-cap:-100MB}</totalSizeCap>
+    </rollingPolicy>
+  </appender>
+
+  <logger name="org.flywaydb" level="INFO"/>
+  <logger name="org.jobrunr" level="INFO"/>
+  <logger name="io.aldavrah" level="INFO"/>
+  <logger name="aldavrah.io" level="INFO"/>
+
+  <root level="${aldavrah.impl.log-level:-INFO}">
+    <appender-ref ref="CONSOLE"/>
+    <appender-ref ref="ROLLING_FILE"/>
+  </root>
+</configuration>

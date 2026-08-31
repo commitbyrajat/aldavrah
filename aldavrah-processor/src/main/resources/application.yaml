@@ -1,0 +1,41 @@
+aldavrah:
+  persistence:
+    type: postgres
+    jdbc-url: jdbc:postgresql://localhost:5432/jobrunr
+    username: jobrunr
+    password: jobrunr
+  jobrunr:
+    enabled: true
+    workers: 4
+    dashboard-enabled: true
+    dashboard-port: 8000
+    micrometer-enabled: true
+    virtual-threads-enabled: true
+  agentdb:
+    jdbc-url: jdbc:postgresql://localhost:5433/agentdb
+    username: agentdb
+    password: agentdb
+  memory:
+    type: postgres
+  rag:
+    provider: qdrant
+    qdrant:
+      url: http://localhost:6333
+      grpc-port: 6334
+      collection: market_research
+      vector-size: 4
+  telemetry:
+    enabled: true
+    service-name: aldavrah-processor
+    otlp-endpoint: http://localhost:4318
+    prometheus-enabled: true
+    prometheus-port: 9465
+    prometheus-path: /metrics
+    langchain4j-micrometer-enabled: true
+  llm:
+    provider: openai-compatible
+    api-host: http://localhost:4000/v1
+    api-key: ${LLM_API_KEY:}
+    model: gpt-5-mini
+    log-requests: false
+    log-responses: false

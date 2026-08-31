@@ -1,0 +1,58 @@
+apiVersion: orchestrator.ai/v1
+kind: AgenticWorkflow
+
+metadata:
+  name: sme-overdraft-p2p
+  version: 1
+  description: Peer-to-peer workflow for SME overdraft journey specialists coordinating application completion.
+
+spec:
+  pattern: p2p
+  agents:
+    login:
+      ref: sme-overdraft-login-specialist
+    udyam:
+      ref: sme-overdraft-udyam-specialist
+    personal:
+      ref: sme-overdraft-personal-details-specialist
+    banking:
+      ref: sme-overdraft-bank-statement-specialist
+    submission:
+      ref: sme-overdraft-submission-specialist
+  rag:
+    market:
+      ref: sme-overdraft-journey
+  tools:
+    smeOverdraftMcp:
+      type: mcp
+      gatewayUrl: ${SME_OVERDRAFT_MCP_GATEWAY_URL:http://localhost:4000/mcp}
+      target: sme-overdraft
+  patternConfig:
+    peers:
+      - agent: login
+        topics:
+          - mobile-pan-login
+          - application-resume
+      - agent: udyam
+        topics:
+          - udyam-fetch
+          - sme-details
+      - agent: personal
+        topics:
+          - applicant-profile
+      - agent: banking
+        topics:
+          - pan-linked-accounts
+          - bank-statement-pdf
+          - net-worth
+      - agent: submission
+        topics:
+          - application-number
+          - submitted-status
+    protocol:
+      topology: mesh
+      consensus: quorum
+      quorum: 3
+      maxMessages: 15
+    synthesis:
+      strategy: merge-peer-journey-state

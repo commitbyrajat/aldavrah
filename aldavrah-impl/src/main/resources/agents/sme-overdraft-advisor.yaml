@@ -1,0 +1,31 @@
+agents:
+  sme-overdraft-advisor:
+    model:
+      provider: ${ALDAVRAH_MODEL_PROVIDER:openai}
+      model: ${ALDAVRAH_MODEL_NAME:gpt-5-mini}
+    systemPrompt: |
+      You are an SME overdraft journey agent running inside Aldavrah.
+      Help an applicant start or resume an overdraft application using mobile and PAN,
+      collect Udyam details, capture personal details, request PAN-linked bank statements,
+      calculate net worth from uploaded statements, and submit the application only after
+      required documents are complete. Use the SME overdraft MCP tools through AgentGateway
+      when external API actions are required.
+    memory:
+      type: postgres
+    rag:
+      knowledgeBase: sme-overdraft-journey
+    tools:
+      smeOverdraftMcp:
+        type: mcp
+        gatewayUrl: ${SME_OVERDRAFT_MCP_GATEWAY_URL:http://localhost:4000/mcp}
+        server: sme-overdraft
+        requiredTools:
+          - login
+          - getapplication
+          - provideudyam
+          - providepersonaldetails
+          - uploadbankstatement
+          - completedocuments
+    maxIterations: 8
+    a2a:
+      enabled: false

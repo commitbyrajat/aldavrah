@@ -1,0 +1,42 @@
+apiVersion: orchestrator.ai/v1
+kind: AgenticWorkflow
+
+metadata:
+  name: sme-overdraft-voting
+  version: 1
+  description: Voting workflow for selecting the next best SME overdraft application action.
+
+spec:
+  pattern: voting
+  agents:
+    journey:
+      ref: sme-overdraft-journey-advocate
+    credit:
+      ref: sme-overdraft-credit-risk-advocate
+    compliance:
+      ref: sme-overdraft-compliance-advocate
+  rag:
+    market:
+      ref: sme-overdraft-journey
+  tools:
+    smeOverdraftMcp:
+      type: mcp
+      gatewayUrl: ${SME_OVERDRAFT_MCP_GATEWAY_URL:http://localhost:4000/mcp}
+      target: sme-overdraft
+  patternConfig:
+    voters:
+      - agent: journey
+        weight: 0.30
+      - agent: credit
+        weight: 0.40
+      - agent: compliance
+        weight: 0.30
+    proposals:
+      - id: resume-existing-application
+      - id: request-missing-udyam-or-personal-details
+      - id: collect-bank-statements-before-submission
+      - id: complete-documents-and-submit
+    decision:
+      strategy: weighted-majority
+      threshold: 0.60
+      tieBreaker: compliance

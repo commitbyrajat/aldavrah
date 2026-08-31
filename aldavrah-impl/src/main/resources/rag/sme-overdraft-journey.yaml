@@ -1,0 +1,14 @@
+rag:
+  sme-overdraft-journey:
+    queryTransformer:
+      type: llm
+    retrievers:
+      qdrant:
+        type: qdrant
+        collection: sme_overdraft_journey
+        topK: 12
+    fusion:
+      strategy: reciprocal-rank-fusion
+    reranker:
+      model: configurable
+    finalTopK: 6

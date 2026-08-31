@@ -1,0 +1,61 @@
+apiVersion: orchestrator.ai/v1
+kind: AgenticWorkflow
+
+metadata:
+  name: sme-overdraft-blackboard
+  version: 1
+  description: Blackboard workflow for collaborative SME overdraft application intake.
+
+spec:
+  pattern: blackboard
+  agents:
+    login:
+      ref: sme-overdraft-login-specialist
+    udyam:
+      ref: sme-overdraft-udyam-specialist
+    personal:
+      ref: sme-overdraft-personal-details-specialist
+    banking:
+      ref: sme-overdraft-bank-statement-specialist
+    submission:
+      ref: sme-overdraft-submission-specialist
+  rag:
+    market:
+      ref: sme-overdraft-journey
+  tools:
+    smeOverdraftMcp:
+      type: mcp
+      gatewayUrl: ${SME_OVERDRAFT_MCP_GATEWAY_URL:http://localhost:4000/mcp}
+      target: sme-overdraft
+  patternConfig:
+    board: sme-overdraft-application-board
+    contributors:
+      - agent: login
+        writes:
+          - applicationLookup
+          - applicationNumber
+      - agent: udyam
+        writes:
+          - smeDetails
+      - agent: personal
+        writes:
+          - personalProfile
+      - agent: banking
+        writes:
+          - bankStatements
+          - netWorth
+      - agent: submission
+        writes:
+          - submissionStatus
+    arbitration:
+      strategy: required-fields-highest-confidence
+      confidenceThreshold: 0.8
+    stopWhen:
+      type: fields-complete
+      fields:
+        - applicationLookup
+        - smeDetails
+        - personalProfile
+        - bankStatements
+        - netWorth
+        - submissionStatus

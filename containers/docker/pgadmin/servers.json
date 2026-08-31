@@ -1,0 +1,26 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Aldavrah JobRunr Postgres",
+      "Group": "Servers",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "jobrunr",
+      "Username": "jobrunr",
+      "PassFile": "/pgpass",
+      "SSLMode": "prefer",
+      "Comment": "Postgres database used only by JobRunr schema"
+    },
+    "2": {
+      "Name": "Aldavrah AgentDB Postgres",
+      "Group": "Servers",
+      "Host": "agentdb-postgres",
+      "Port": 5432,
+      "MaintenanceDB": "agentdb",
+      "Username": "agentdb",
+      "PassFile": "/pgpass",
+      "SSLMode": "prefer",
+      "Comment": "Postgres database used by Aldavrah migrated workflow, agent, and thread tables"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+server:
+  port: ${SME_OVERDRAFT_MCP_PORT:8086}
+
+spring:
+  ai:
+    mcp:
+      server:
+        name: sme-overdraft-openapi-mcp
+        version: 1.0.0
+        type: sync
+        protocol: stateless
+
+infobip:
+  openapi:
+    mcp:
+      open-api-url: ${SME_OVERDRAFT_OPENAPI_URL:http://localhost:8085/v3/api-docs}
+      api-base-url: ${SME_OVERDRAFT_API_BASE_URL:http://localhost:8085}
+      user-agent: sme-overdraft-openapi-mcp
+      tools:
+        naming:
+          strategy: SANITIZED_OPERATION_ID

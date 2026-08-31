@@ -1,0 +1,82 @@
+apiVersion: orchestrator.ai/v1
+kind: AgenticWorkflow
+
+metadata:
+  name: sme-overdraft-goap
+  version: 1
+  description: GOAP workflow for planning the SME overdraft journey from login to submitted application.
+
+spec:
+  pattern: goap
+  agents:
+    planner:
+      ref: sme-overdraft-goap-planner
+    evaluator:
+      ref: sme-overdraft-journey-evaluator
+  rag:
+    market:
+      ref: sme-overdraft-journey
+  tools:
+    smeOverdraftMcp:
+      type: mcp
+      gatewayUrl: ${SME_OVERDRAFT_MCP_GATEWAY_URL:http://localhost:4000/mcp}
+      target: sme-overdraft
+  patternConfig:
+    worldState:
+      loginComplete: false
+      applicationLocated: false
+      udyamCaptured: false
+      personalDetailsCaptured: false
+      bankStatementsUploaded: false
+      netWorthCalculated: false
+      applicationSubmitted: false
+    goals:
+      - id: submit-overdraft-application
+        priority: 100
+        desiredState:
+          applicationSubmitted: true
+      - id: preserve-resume-capability
+        priority: 90
+        desiredState:
+          applicationLocated: true
+      - id: verify-financial-readiness
+        priority: 85
+        desiredState:
+          netWorthCalculated: true
+    actions:
+      - id: login-with-mobile-and-pan
+        tool: login
+        preconditions:
+          loginComplete: false
+        effects:
+          loginComplete: true
+          applicationLocated: true
+      - id: fetch-sme-details-by-udyam
+        tool: provideudyam
+        preconditions:
+          applicationLocated: true
+        effects:
+          udyamCaptured: true
+      - id: capture-personal-details
+        tool: providepersonaldetails
+        preconditions:
+          udyamCaptured: true
+        effects:
+          personalDetailsCaptured: true
+      - id: upload-pan-linked-bank-statements
+        tool: uploadbankstatement
+        preconditions:
+          personalDetailsCaptured: true
+        effects:
+          bankStatementsUploaded: true
+          netWorthCalculated: true
+      - id: complete-documents-and-submit
+        tool: completedocuments
+        preconditions:
+          bankStatementsUploaded: true
+          netWorthCalculated: true
+        effects:
+          applicationSubmitted: true
+    planner:
+      agent: planner
+      maxDepth: 6

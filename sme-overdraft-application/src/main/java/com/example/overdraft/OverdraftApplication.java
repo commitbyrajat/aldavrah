@@ -1,0 +1,11 @@
+package com.example.overdraft;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class OverdraftApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(OverdraftApplication.class, args);
+    }
+}

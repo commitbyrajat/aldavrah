@@ -1,0 +1,66 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["prometheus:9090"]
+
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8889"]
+
+  - job_name: tempo
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["tempo:3200"]
+
+  - job_name: grafana
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["grafana:3000"]
+
+  - job_name: qdrant
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["qdrant:6333"]
+
+  - job_name: postgres
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+        labels:
+          database: jobrunr
+
+  - job_name: agentdb-postgres
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["agentdb-postgres-exporter:9187"]
+        labels:
+          database: agentdb
+
+  - job_name: litellm
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["litellm:4000"]
+
+  - job_name: agentgateway
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["agentgateway:15020"]
+
+  - job_name: aldavrah-enquer
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:9464"]
+
+  - job_name: aldavrah-processor
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:9465"]
+
+  - job_name: aldavrah-impl
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["host.docker.internal:9466"]

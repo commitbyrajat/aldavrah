@@ -1,0 +1,2 @@
+postgres:5432:jobrunr:jobrunr:jobrunr
+agentdb-postgres:5432:agentdb:agentdb:agentdb

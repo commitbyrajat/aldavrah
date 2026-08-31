@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aldavrah.io/schemas/agentic-workflow.schema.json",
+  "title": "AgenticWorkflow",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": { "const": "orchestrator.ai/v1" },
+    "kind": { "const": "AgenticWorkflow" },
+    "metadata": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": true
+    },
+    "spec": {
+      "type": "object",
+      "required": ["pattern"],
+      "properties": {
+        "pattern": {
+          "enum": ["workflow", "bdi", "blackboard", "debate", "goap", "p2p", "voting"]
+        },
+        "nodes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/node" }
+        },
+        "edges": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/edge" }
+        },
+        "agents": { "type": "object" },
+        "rag": { "type": "object" },
+        "patternConfig": { "type": "object" }
+      },
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": {
+          "enum": [
+            "AGENT",
+            "A2A_AGENT",
+            "RAG",
+            "QUERY_REWRITE",
+            "EMBEDDING",
+            "VECTOR_SEARCH",
+            "KEYWORD_SEARCH",
+            "GRAPH_SEARCH",
+            "RERANK",
+            "CONTEXT_BUILDER",
+            "MCP_TOOL",
+            "JAVA_TOOL",
+            "CONDITION",
+            "PARALLEL",
+            "HUMAN",
+            "SUB_WORKFLOW"
+          ]
+        },
+        "ref": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "type": "string", "minLength": 1 },
+        "to": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": true
+    }
+  }
+}

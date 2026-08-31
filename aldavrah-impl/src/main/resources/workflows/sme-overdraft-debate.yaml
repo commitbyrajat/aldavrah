@@ -1,0 +1,46 @@
+apiVersion: orchestrator.ai/v1
+kind: AgenticWorkflow
+
+metadata:
+  name: sme-overdraft-debate
+  version: 1
+  description: Debate workflow for reviewing SME overdraft application readiness before submission.
+
+spec:
+  pattern: debate
+  agents:
+    journey:
+      ref: sme-overdraft-journey-advocate
+    credit:
+      ref: sme-overdraft-credit-risk-advocate
+    compliance:
+      ref: sme-overdraft-compliance-advocate
+    moderator:
+      ref: sme-overdraft-decision-moderator
+  rag:
+    market:
+      ref: sme-overdraft-journey
+  tools:
+    smeOverdraftMcp:
+      type: mcp
+      gatewayUrl: ${SME_OVERDRAFT_MCP_GATEWAY_URL:http://localhost:4000/mcp}
+      target: sme-overdraft
+  patternConfig:
+    participants:
+      - agent: journey
+        stance: minimize-customer-friction-and-resume-existing-applications
+      - agent: credit
+        stance: require-bank-statements-and-net-worth-before-submission
+      - agent: compliance
+        stance: enforce-mobile-pan-udyam-and-document-validation
+    rounds:
+      max: 3
+      rebuttals: true
+    moderation:
+      agent: moderator
+      decisionCriteria:
+        - application-number-status
+        - udyam-sme-details
+        - personal-details-completeness
+        - bank-statement-coverage
+        - net-worth-calculation

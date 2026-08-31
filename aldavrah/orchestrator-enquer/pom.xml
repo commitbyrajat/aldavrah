@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>aldavrah.io</groupId>
+    <artifactId>aldavrah-parent</artifactId>
+    <version>1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>orchestrator-enquer</artifactId>
+  <name>orchestrator-enquer</name>
+  <description>GraphQL intake and JobRunr scheduling support for Aldavrah workflow requests.</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>aldavrah.io</groupId>
+      <artifactId>orchestrator-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>aldavrah.io</groupId>
+      <artifactId>orchestrator-persistence</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>aldavrah.io</groupId>
+      <artifactId>orchestrator-jobrunr</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>aldavrah.io</groupId>
+      <artifactId>orchestrator-graphql</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>aldavrah.io</groupId>
+      <artifactId>orchestrator-migration</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>aldavrah.io</groupId>
+      <artifactId>orchestrator-observability</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.graphql-java</groupId>
+      <artifactId>graphql-java</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.yaml</groupId>
+      <artifactId>snakeyaml</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+  </dependencies>
+</project>
