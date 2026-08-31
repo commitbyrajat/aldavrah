@@ -138,28 +138,78 @@ aldavrah-enquer/target/logs/aldavrah-enquer.log
 
 ## Publish SME Workflow YAMLs
 
-From the workspace root:
+From the workspace root, publish each workflow with a separate curl.
+
+Publish BDI:
 
 ```bash
-for file in \
-  aldavrah-impl/src/main/resources/workflows/sme-overdraft-bdi.yaml \
-  aldavrah-impl/src/main/resources/workflows/sme-overdraft-blackboard.yaml \
-  aldavrah-impl/src/main/resources/workflows/sme-overdraft-debate.yaml \
-  aldavrah-impl/src/main/resources/workflows/sme-overdraft-goap.yaml \
-  aldavrah-impl/src/main/resources/workflows/sme-overdraft-p2p.yaml \
-  aldavrah-impl/src/main/resources/workflows/sme-overdraft-voting.yaml
-do
-  jq -n \
-    --arg sourcePath "${file#aldavrah-impl/src/main/resources/}" \
-    --rawfile yaml "$file" \
-    '{
-      query: "mutation PublishAgentYaml($input: AgentYamlPublicationInput!) { publishAgentYaml(input: $input) { agentId name version pattern status } }",
-      variables: { input: { sourcePath: $sourcePath, yaml: $yaml } }
-    }' |
-  curl -sS -X POST http://localhost:8081/graphql \
-    -H 'Content-Type: application/json' \
-    --data @- | jq
-done
+jq -n \
+  --arg sourcePath "workflows/sme-overdraft-bdi.yaml" \
+  --rawfile yaml aldavrah-impl/src/main/resources/workflows/sme-overdraft-bdi.yaml \
+  '{ query: "mutation PublishAgentYaml($input: AgentYamlPublicationInput!) { publishAgentYaml(input: $input) { agentId name version pattern status } }", variables: { input: { sourcePath: $sourcePath, yaml: $yaml } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq
+```
+
+Publish blackboard:
+
+```bash
+jq -n \
+  --arg sourcePath "workflows/sme-overdraft-blackboard.yaml" \
+  --rawfile yaml aldavrah-impl/src/main/resources/workflows/sme-overdraft-blackboard.yaml \
+  '{ query: "mutation PublishAgentYaml($input: AgentYamlPublicationInput!) { publishAgentYaml(input: $input) { agentId name version pattern status } }", variables: { input: { sourcePath: $sourcePath, yaml: $yaml } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq
+```
+
+Publish debate:
+
+```bash
+jq -n \
+  --arg sourcePath "workflows/sme-overdraft-debate.yaml" \
+  --rawfile yaml aldavrah-impl/src/main/resources/workflows/sme-overdraft-debate.yaml \
+  '{ query: "mutation PublishAgentYaml($input: AgentYamlPublicationInput!) { publishAgentYaml(input: $input) { agentId name version pattern status } }", variables: { input: { sourcePath: $sourcePath, yaml: $yaml } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq
+```
+
+Publish GOAP:
+
+```bash
+jq -n \
+  --arg sourcePath "workflows/sme-overdraft-goap.yaml" \
+  --rawfile yaml aldavrah-impl/src/main/resources/workflows/sme-overdraft-goap.yaml \
+  '{ query: "mutation PublishAgentYaml($input: AgentYamlPublicationInput!) { publishAgentYaml(input: $input) { agentId name version pattern status } }", variables: { input: { sourcePath: $sourcePath, yaml: $yaml } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq
+```
+
+Publish P2P:
+
+```bash
+jq -n \
+  --arg sourcePath "workflows/sme-overdraft-p2p.yaml" \
+  --rawfile yaml aldavrah-impl/src/main/resources/workflows/sme-overdraft-p2p.yaml \
+  '{ query: "mutation PublishAgentYaml($input: AgentYamlPublicationInput!) { publishAgentYaml(input: $input) { agentId name version pattern status } }", variables: { input: { sourcePath: $sourcePath, yaml: $yaml } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq
+```
+
+Publish voting:
+
+```bash
+jq -n \
+  --arg sourcePath "workflows/sme-overdraft-voting.yaml" \
+  --rawfile yaml aldavrah-impl/src/main/resources/workflows/sme-overdraft-voting.yaml \
+  '{ query: "mutation PublishAgentYaml($input: AgentYamlPublicationInput!) { publishAgentYaml(input: $input) { agentId name version pattern status } }", variables: { input: { sourcePath: $sourcePath, yaml: $yaml } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq
 ```
 
 Each response should include:
@@ -199,31 +249,120 @@ sme-overdraft-p2p
 sme-overdraft-voting
 ```
 
-## Submit An Agent Query
+## Submit Each Workflow Separately
 
-This example resolves the voting workflow and submits an SME overdraft execution query:
+Resolve the current agent id and submit one query per workflow. Each command prints the `THREAD_ID` for the submitted workflow.
+
+Submit BDI:
 
 ```bash
-AGENT_ID=$(
-  curl -sS -X POST http://localhost:8081/graphql \
-    -H 'Content-Type: application/json' \
-    --data '{"query":"query ActiveWorkflows { agenticWorkflows { agentId name } }"}' |
-  jq -r '.data.agenticWorkflows[] | select(.name == "sme-overdraft-voting") | .agentId'
-)
+AGENT_ID=$(curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data '{"query":"query ActiveWorkflows { agenticWorkflows { agentId name } }"}' |
+  jq -r '.data.agenticWorkflows[] | select(.name == "sme-overdraft-bdi") | .agentId')
 
-THREAD_ID=$(
-  jq -n \
-    --arg agentId "$AGENT_ID" \
-    --arg query "Execute the SME overdraft workflow for mobile 9876543210 and PAN ABCDE1234F. Login is complete, Udyam is captured, and one bank statement PDF is pending. What should happen next?" \
-    '{
-      query: "mutation SubmitAgentQuery($input: AgentQueryInput!) { submitAgentQuery(input: $input) { threadId agentId status jobId error } }",
-      variables: { input: { agentId: $agentId, query: $query } }
-    }' |
-  curl -sS -X POST http://localhost:8081/graphql \
-    -H 'Content-Type: application/json' \
-    --data @- |
-  jq -r '.data.submitAgentQuery.threadId'
-)
+THREAD_ID=$(jq -n \
+  --arg agentId "$AGENT_ID" \
+  --arg query "Execute the SME overdraft BDI workflow for mobile 9876543210 and PAN ABCDE1234F. Udyam is captured and one bank statement PDF is pending. What should happen next?" \
+  '{ query: "mutation SubmitAgentQuery($input: AgentQueryInput!) { submitAgentQuery(input: $input) { threadId agentId status jobId error } }", variables: { input: { agentId: $agentId, query: $query } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq -r '.data.submitAgentQuery.threadId')
+
+echo "$THREAD_ID"
+```
+
+Submit blackboard:
+
+```bash
+AGENT_ID=$(curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data '{"query":"query ActiveWorkflows { agenticWorkflows { agentId name } }"}' |
+  jq -r '.data.agenticWorkflows[] | select(.name == "sme-overdraft-blackboard") | .agentId')
+
+THREAD_ID=$(jq -n \
+  --arg agentId "$AGENT_ID" \
+  --arg query "Execute the SME overdraft blackboard workflow for mobile 9876543211 and PAN ABCDE1235F. Capture the shared board decision for the next application step." \
+  '{ query: "mutation SubmitAgentQuery($input: AgentQueryInput!) { submitAgentQuery(input: $input) { threadId agentId status jobId error } }", variables: { input: { agentId: $agentId, query: $query } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq -r '.data.submitAgentQuery.threadId')
+
+echo "$THREAD_ID"
+```
+
+Submit debate:
+
+```bash
+AGENT_ID=$(curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data '{"query":"query ActiveWorkflows { agenticWorkflows { agentId name } }"}' |
+  jq -r '.data.agenticWorkflows[] | select(.name == "sme-overdraft-debate") | .agentId')
+
+THREAD_ID=$(jq -n \
+  --arg agentId "$AGENT_ID" \
+  --arg query "Execute the SME overdraft debate workflow for mobile 9876543212 and PAN ABCDE1236F. Debate whether to request the pending bank statement or proceed." \
+  '{ query: "mutation SubmitAgentQuery($input: AgentQueryInput!) { submitAgentQuery(input: $input) { threadId agentId status jobId error } }", variables: { input: { agentId: $agentId, query: $query } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq -r '.data.submitAgentQuery.threadId')
+
+echo "$THREAD_ID"
+```
+
+Submit GOAP:
+
+```bash
+AGENT_ID=$(curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data '{"query":"query ActiveWorkflows { agenticWorkflows { agentId name } }"}' |
+  jq -r '.data.agenticWorkflows[] | select(.name == "sme-overdraft-goap") | .agentId')
+
+THREAD_ID=$(jq -n \
+  --arg agentId "$AGENT_ID" \
+  --arg query "Execute the SME overdraft GOAP workflow for mobile 9876543213 and PAN ABCDE1237F. Plan the actions from login to submitted application." \
+  '{ query: "mutation SubmitAgentQuery($input: AgentQueryInput!) { submitAgentQuery(input: $input) { threadId agentId status jobId error } }", variables: { input: { agentId: $agentId, query: $query } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq -r '.data.submitAgentQuery.threadId')
+
+echo "$THREAD_ID"
+```
+
+Submit P2P:
+
+```bash
+AGENT_ID=$(curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data '{"query":"query ActiveWorkflows { agenticWorkflows { agentId name } }"}' |
+  jq -r '.data.agenticWorkflows[] | select(.name == "sme-overdraft-p2p") | .agentId')
+
+THREAD_ID=$(jq -n \
+  --arg agentId "$AGENT_ID" \
+  --arg query "Execute the SME overdraft P2P workflow for mobile 9876543214 and PAN ABCDE1238F. Have peers coordinate the next application action." \
+  '{ query: "mutation SubmitAgentQuery($input: AgentQueryInput!) { submitAgentQuery(input: $input) { threadId agentId status jobId error } }", variables: { input: { agentId: $agentId, query: $query } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq -r '.data.submitAgentQuery.threadId')
+
+echo "$THREAD_ID"
+```
+
+Submit voting:
+
+```bash
+AGENT_ID=$(curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data '{"query":"query ActiveWorkflows { agenticWorkflows { agentId name } }"}' |
+  jq -r '.data.agenticWorkflows[] | select(.name == "sme-overdraft-voting") | .agentId')
+
+THREAD_ID=$(jq -n \
+  --arg agentId "$AGENT_ID" \
+  --arg query "Execute the SME overdraft voting workflow for mobile 9876543215 and PAN ABCDE1239F. Vote on the next best application action." \
+  '{ query: "mutation SubmitAgentQuery($input: AgentQueryInput!) { submitAgentQuery(input: $input) { threadId agentId status jobId error } }", variables: { input: { agentId: $agentId, query: $query } } }' |
+curl -sS -X POST http://localhost:8081/graphql \
+  -H 'Content-Type: application/json' \
+  --data @- | jq -r '.data.submitAgentQuery.threadId')
 
 echo "$THREAD_ID"
 ```
@@ -239,13 +378,12 @@ Agent query scheduled stage=SCHEDULED
 
 ## Poll The Thread
 
+Run this after any submit command above:
+
 ```bash
 jq -n \
   --arg threadId "$THREAD_ID" \
-  '{
-    query: "query AgentThread($threadId: ID!) { agentThread(threadId: $threadId) { threadId agentId status jobId response error } }",
-    variables: { threadId: $threadId }
-  }' |
+  '{ query: "query AgentThread($threadId: ID!) { agentThread(threadId: $threadId) { threadId agentId status jobId response error } }", variables: { threadId: $threadId } }' |
 curl -sS -X POST http://localhost:8081/graphql \
   -H 'Content-Type: application/json' \
   --data @- | jq
@@ -258,7 +396,7 @@ Processor logs should show:
 ```text
 Agent query processor picked job stage=PICKED
 Agent query thread loaded stage=RUNNING
-Agent workflow stage plan stage=VOTING_PLAN
+Agent workflow stage plan stage=<PATTERN>_PLAN
 Agent query LLM call started stage=LLM_REQUEST
 Agent query LLM call completed stage=LLM_RESPONSE
 Agent query memory updated stage=MEMORY_UPDATED
@@ -266,7 +404,61 @@ Agent query response persistence started stage=THREAD_RESPONSE_PERSIST
 Agent query job completed stage=COMPLETED
 ```
 
-For the other workflows, the processor emits `BDI_PLAN`, `BLACKBOARD_PLAN`, `DEBATE_PLAN`, `GOAP_PLAN`, and `P2P_PLAN`.
+Expected pattern stages are `BDI_PLAN`, `BLACKBOARD_PLAN`, `DEBATE_PLAN`, `GOAP_PLAN`, `P2P_PLAN`, and `VOTING_PLAN`.
+
+## Analyze GraphQL Output
+
+Publication output proves the YAML was accepted by enquer and persisted in AgentDB:
+
+```json
+{
+  "data": {
+    "publishAgentYaml": {
+      "agentId": "<uuid>",
+      "name": "sme-overdraft-voting",
+      "version": 1,
+      "pattern": "voting",
+      "status": "ACTIVE"
+    }
+  }
+}
+```
+
+Check that `status` is `ACTIVE`, `pattern` matches the workflow file, and `agentId` is non-empty. A GraphQL `errors` array means validation failed before persistence.
+
+Submission output proves enquer created an agent thread and scheduled a JobRunr job:
+
+```json
+{
+  "data": {
+    "submitAgentQuery": {
+      "threadId": "<uuid>",
+      "agentId": "<uuid>",
+      "status": "SCHEDULED",
+      "jobId": "<jobrunr-id>",
+      "error": null
+    }
+  }
+}
+```
+
+Check that `threadId` and `jobId` are non-empty and `error` is `null`. `SCHEDULED` is expected at submit time; the processor changes the thread to `RUNNING`, then `COMPLETED` or `FAILED`.
+
+Polling output proves whether processor execution finished:
+
+```json
+{
+  "data": {
+    "agentThread": {
+      "status": "COMPLETED",
+      "response": "<final agent response>",
+      "error": null
+    }
+  }
+}
+```
+
+For `FAILED`, inspect `error` first, then processor logs. The expected processor planning log by workflow is `BDI_PLAN`, `BLACKBOARD_PLAN`, `DEBATE_PLAN`, `GOAP_PLAN`, `P2P_PLAN`, or `VOTING_PLAN`.
 
 ## Verify Database State
 
