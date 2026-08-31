@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -55,13 +56,13 @@ public class SmeOverdraftWorkflowMcpExecutionSteps {
         Map<String, Object> response = postGraphQl(query, Map.of(
                 "input", Map.of(
                         "sourcePath", WORKFLOW_RESOURCE.substring(1),
-                        "yaml", readResource(WORKFLOW_RESOURCE))));
+                        "yaml", readWorkflowResource())));
         Map<String, Object> publication = mapAt(mapAt(response, "data"), "publishAgentYaml");
         assertEquals(WORKFLOW_NAME, stringAt(publication, "name"));
         assertEquals("voting", stringAt(publication, "pattern"));
         assertEquals("ACTIVE", stringAt(publication, "status"));
         agentId = stringAt(publication, "agentId");
-        UUID.fromString(agentId);
+        assertEquals(agentId, UUID.fromString(agentId).toString());
     }
 
     @When("I submit an SME overdraft voting query that requires MCP tool execution")
@@ -93,7 +94,7 @@ public class SmeOverdraftWorkflowMcpExecutionSteps {
         assertEquals("SCHEDULED", stringAt(thread, "status"));
         threadId = stringAt(thread, "threadId");
         jobId = stringAt(thread, "jobId");
-        UUID.fromString(threadId);
+        assertEquals(threadId, UUID.fromString(threadId).toString());
         assertFalse("Expected JobRunr job id", jobId.isBlank());
     }
 
@@ -128,13 +129,13 @@ public class SmeOverdraftWorkflowMcpExecutionSteps {
                 assertFalse(responseText.isBlank());
                 return;
             }
-            Thread.sleep(1_000);
+            awaitNextPoll();
         }
         throw new AssertionError("Timed out waiting for MCP workflow thread " + threadId);
     }
 
-    @Then("the workflow response contains actual MCP tool execution for login and getapplication")
-    public void theWorkflowResponseContainsActualMcpToolExecutionForLoginAndGetapplication() throws Exception {
+    @Then("the workflow response contains actual MCP tool execution for login and application status")
+    public void theWorkflowResponseContainsActualMcpToolExecutionForLoginAndApplicationStatus() throws Exception {
         assertMcpEvidence(responseText);
         try (var connection = DriverManager.getConnection(agentDbJdbcUrl(), agentDbUser(), agentDbPassword());
              var statement = connection.prepareStatement("""
@@ -155,9 +156,9 @@ public class SmeOverdraftWorkflowMcpExecutionSteps {
         assertTrue("Expected MCP execution evidence in response: " + response,
                 lower.contains("actual mcp tool executions"));
         assertTrue("Expected login tool execution in response: " + response,
-                lower.contains("- login"));
-        assertTrue("Expected getapplication tool execution in response: " + response,
-                lower.contains("- getapplication"));
+                lower.contains("- api_overdraft_applications_login"));
+        assertTrue("Expected get application tool execution in response: " + response,
+                lower.contains("- api_overdraft_applications_applicationnumber"));
         assertTrue("Expected generated SME overdraft application number in response: " + response,
                 response.contains("ODF-"));
         assertTrue("Expected response to include submitted mobile number: " + response,
@@ -177,7 +178,8 @@ public class SmeOverdraftWorkflowMcpExecutionSteps {
         return responseBody;
     }
 
-    private static String readResource(String resourcePath) {
+    private static String readWorkflowResource() {
+        String resourcePath = WORKFLOW_RESOURCE;
         try (InputStream input = SmeOverdraftWorkflowMcpExecutionSteps.class.getResourceAsStream(resourcePath)) {
             assertNotNull("Missing classpath resource " + resourcePath, input);
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
@@ -227,5 +229,12 @@ public class SmeOverdraftWorkflowMcpExecutionSteps {
             }
         }
         return "";
+    }
+
+    private static void awaitNextPoll() throws InterruptedException {
+        LockSupport.parkNanos(Duration.ofSeconds(1).toNanos());
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Interrupted while polling");
+        }
     }
 }

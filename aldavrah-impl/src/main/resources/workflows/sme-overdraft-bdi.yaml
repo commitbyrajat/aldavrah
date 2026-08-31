@@ -23,12 +23,12 @@ spec:
       gatewayUrl: ${SME_OVERDRAFT_MCP_GATEWAY_URL:http://localhost:4000/mcp}
       target: sme-overdraft
       requiredTools:
-        - login
-        - getapplication
-        - provideudyam
-        - providepersonaldetails
-        - uploadbankstatement
-        - completedocuments
+        - api_overdraft_applications_login
+        - api_overdraft_applications_applicationnumber
+        - api_overdraft_applications_applicationnumber_udyam
+        - api_overdraft_applications_applicationnumber_personal-details
+        - api_overdraft_applications_applicationnumber_bank-statements
+        - api_overdraft_applications_applicationnumber_complete-documents
 
   patternConfig:
     agent: advisor

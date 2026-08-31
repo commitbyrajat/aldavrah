@@ -147,7 +147,7 @@ sequenceDiagram
 
     JobRunr-->>Processor: run WorkflowProcessingJob
     Processor->>MetadataDB: mark RUNNING and load workflow/rag/agent YAMLs
-    Processor->>Qdrant: index seed market research
+    Processor->>Qdrant: index seed SME overdraft journey knowledge
     Processor->>BDI: invokeWorkflow(name=sme-overdraft-bdi, input portfolio/riskProfile/constraints)
 
     BDI->>BDI: assert spec.pattern == bdi

@@ -40,7 +40,11 @@ public final class AgentQueryProcessor {
     };
     private static final Pattern MOBILE_NUMBER = Pattern.compile("\\b\\d{10}\\b");
     private static final Pattern PAN_NUMBER = Pattern.compile("\\b[A-Z]{5}\\d{4}[A-Z]\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern APPLICATION_NUMBER = Pattern.compile("\\bODF-[A-Z0-9]+\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern APPLICATION_NUMBER = Pattern.compile("\\bODF-[A-Z0-9-]+\\b", Pattern.CASE_INSENSITIVE);
+    private static final List<String> LOGIN_TOOL_NAMES = List.of("login", "api_overdraft_applications_login");
+    private static final List<String> GET_APPLICATION_TOOL_NAMES = List.of(
+            "getapplication",
+            "api_overdraft_applications_applicationnumber");
 
     private final AgentQueryRepository repository;
     private final AldavrahProperties properties;
@@ -187,33 +191,43 @@ public final class AgentQueryProcessor {
             byName.put(normalize(tool.name()), tool);
         }
         Optional<Map<String, Object>> loginArguments = loginArguments(thread.query());
-        if (loginArguments.isPresent() && config.allows("login") && byName.containsKey("login")) {
+        Optional<String> loginToolName = firstAllowedToolName(config, byName, LOGIN_TOOL_NAMES);
+        if (loginArguments.isPresent() && loginToolName.isPresent()) {
             AldavrahMcpToolCallResult loginResult = callMcpTool(
                     thread,
                     telemetry,
                     config,
                     client,
-                    "login",
+                    loginToolName.get(),
                     loginArguments.get());
             calls.add(loginResult);
         }
-        Optional<String> applicationNumber = applicationNumber(thread.query())
-                .or(() -> calls.stream()
-                        .filter(call -> "login".equals(normalize(call.toolName())))
-                        .map(AldavrahMcpToolCallResult::text)
-                        .map(AgentQueryProcessor::applicationNumberFromToolResult)
-                        .filter(Optional::isPresent)
-                        .map(Optional::get)
-                        .findFirst());
-        if (applicationNumber.isPresent() && config.allows("getapplication") && byName.containsKey("getapplication")) {
+        Optional<String> applicationNumberFromLogin = calls.stream()
+                .filter(call -> isLoginToolName(call.toolName()))
+                .map(AldavrahMcpToolCallResult::text)
+                .map(AgentQueryProcessor::applicationNumberFromToolResult)
+                .filter(Optional::isPresent)
+                .map(Optional::get)
+                .findFirst();
+        Optional<String> getApplicationToolName = firstAllowedToolName(config, byName, GET_APPLICATION_TOOL_NAMES);
+        if (applicationNumberFromLogin.isPresent() && getApplicationToolName.isPresent()) {
             calls.add(callMcpTool(
                     thread,
                     telemetry,
                     config,
                     client,
-                    "getapplication",
-                    Map.of("applicationNumber", applicationNumber.get())));
+                    getApplicationToolName.get(),
+                    Map.of("applicationNumber", applicationNumberFromLogin.get())));
         }
+    }
+
+    private static Optional<String> firstAllowedToolName(
+            McpToolConfig config,
+            Map<String, AldavrahMcpTool> toolsByName,
+            List<String> candidateNames) {
+        return candidateNames.stream()
+                .filter(name -> config.allows(name) && toolsByName.containsKey(normalize(name)))
+                .findFirst();
     }
 
     private AldavrahMcpToolCallResult callMcpTool(
@@ -444,7 +458,7 @@ public final class AgentQueryProcessor {
             return "";
         }
         Matcher matcher = Pattern.compile("\\$\\{([^}:]+)(?::([^}]+))?}").matcher(value);
-        StringBuffer resolved = new StringBuffer();
+        StringBuilder resolved = new StringBuilder();
         while (matcher.find()) {
             String key = matcher.group(1);
             String fallback = matcher.group(2) == null ? "" : matcher.group(2);
@@ -473,6 +487,11 @@ public final class AgentQueryProcessor {
 
     private static String normalize(String value) {
         return value == null ? "" : value.toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean isLoginToolName(String value) {
+        String normalizedValue = normalize(value);
+        return LOGIN_TOOL_NAMES.stream().map(AgentQueryProcessor::normalize).anyMatch(normalizedValue::equals);
     }
 
     private static String stringValue(Object value) {
@@ -585,6 +604,8 @@ public final class AgentQueryProcessor {
                 %s
 
                 Answer the query using the workflow purpose, agent roles, pattern configuration, constraints in the YAML, actual MCP tool results, and any relevant agent memory.
+                Only call getapplication when login returned an application number or the user explicitly asks to fetch an existing application from the SME service.
+                Do not call getapplication for application numbers provided only as facts to remember.
                 Return a concise, directly usable response.
                 """.formatted(
                 thread.agentId(),

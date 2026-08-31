@@ -23,15 +23,14 @@ public class SmeOverdraftMcpGatewaySteps {
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private static final Pattern TOOL_NAME_PATTERN = Pattern.compile("\"name\"\\s*:\\s*\"([^\"]+)\"");
     private static final List<String> EXPECTED_TOOLS = List.of(
-            "login",
-            "getapplication",
-            "provideudyam",
-            "providepersonaldetails",
-            "uploadbankstatement",
-            "completedocuments");
+            "api_overdraft_applications_login",
+            "api_overdraft_applications_applicationnumber",
+            "api_overdraft_applications_applicationnumber_udyam",
+            "api_overdraft_applications_applicationnumber_personal-details",
+            "api_overdraft_applications_applicationnumber_bank-statements",
+            "api_overdraft_applications_applicationnumber_complete-documents");
 
     private String sessionId;
-    private String initializeBody;
     private String toolsBody;
 
     @Given("the SME overdraft MCP server is registered on AgentGateway")
@@ -53,9 +52,9 @@ public class SmeOverdraftMcpGatewaySteps {
                 """, null);
 
         assertEquals(200, response.statusCode());
-        sessionId = firstHeader(response, "mcp-session-id");
+        sessionId = firstSessionIdHeader(response);
         assertFalse("Expected AgentGateway to return mcp-session-id", sessionId.isBlank());
-        initializeBody = response.body();
+        String initializeBody = response.body();
         assertTrue("Expected SME overdraft MCP server info from AgentGateway: " + initializeBody,
                 initializeBody.contains("\"name\":\"sme-overdraft-openapi-mcp\""));
     }
@@ -107,9 +106,9 @@ public class SmeOverdraftMcpGatewaySteps {
                 "http://localhost:4000/mcp"));
     }
 
-    private static String firstHeader(HttpResponse<String> response, String headerName) {
+    private static String firstSessionIdHeader(HttpResponse<String> response) {
         return response.headers().map().entrySet().stream()
-                .filter(entry -> headerName.equals(entry.getKey().toLowerCase(Locale.ROOT)))
+                .filter(entry -> "mcp-session-id".equals(entry.getKey().toLowerCase(Locale.ROOT)))
                 .flatMap(entry -> entry.getValue().stream())
                 .findFirst()
                 .orElse("");

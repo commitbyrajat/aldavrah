@@ -140,12 +140,12 @@ mvn test -Dtest=aldavrah.io.cucumber.AgenticWorkflowCucumberTest \
 Expected tools:
 
 ```text
-login
-getapplication
-provideudyam
-providepersonaldetails
-uploadbankstatement
-completedocuments
+api_overdraft_applications_login
+api_overdraft_applications_applicationnumber
+api_overdraft_applications_applicationnumber_udyam
+api_overdraft_applications_applicationnumber_personal-details
+api_overdraft_applications_applicationnumber_bank-statements
+api_overdraft_applications_applicationnumber_complete-documents
 ```
 
 Override the AgentGateway MCP URL when needed:
@@ -160,7 +160,7 @@ Run the SME overdraft BDI workflow BDD scenarios:
 
 ```bash
 mvn test -Dtest=aldavrah.io.cucumber.AgenticWorkflowCucumberTest \
-  -Dcucumber.features=src/test/resources/features/portfolio_bdi_workflow.feature
+  -Dcucumber.features=src/test/resources/features/sme_overdraft_bdi_workflow.feature
 ```
 
 BDI test logs are written to `target/logs/aldavrah-impl-bdd.log` and rotate by size and date.
@@ -170,7 +170,7 @@ Override rotation settings:
 
 ```bash
 mvn test -Dtest=aldavrah.io.cucumber.AgenticWorkflowCucumberTest \
-  -Dcucumber.features=src/test/resources/features/portfolio_bdi_workflow.feature \
+  -Dcucumber.features=src/test/resources/features/sme_overdraft_bdi_workflow.feature \
   -Daldavrah.impl.log-dir=target/logs \
   -Daldavrah.impl.log-max-file-size=5MB \
   -Daldavrah.impl.log-max-history=14 \
@@ -181,7 +181,7 @@ Run only the `sme-overdraft-bdi.yaml` validation and execution scenario:
 
 ```bash
 mvn test -Dtest=aldavrah.io.cucumber.AgenticWorkflowCucumberTest \
-  -Dcucumber.features=src/test/resources/features/portfolio_bdi_workflow.feature \
+  -Dcucumber.features=src/test/resources/features/sme_overdraft_bdi_workflow.feature \
   -Dcucumber.filter.name="Validate and execute the SME overdraft BDI workflow resource"
 ```
 
@@ -189,7 +189,7 @@ Run the BDI workflow through the local GraphQL endpoint and verify Qdrant RAG in
 
 ```bash
 mvn test -Dtest=aldavrah.io.cucumber.AgenticWorkflowCucumberTest \
-  -Dcucumber.features=src/test/resources/features/portfolio_bdi_workflow.feature \
+  -Dcucumber.features=src/test/resources/features/sme_overdraft_bdi_workflow.feature \
   -Dcucumber.filter.name="Execute the SME overdraft BDI workflow through GraphQL with Qdrant RAG"
 ```
 
@@ -214,7 +214,7 @@ Run all memory BDD scenarios:
 
 ```bash
 mvn test -Dtest=aldavrah.io.cucumber.AgenticWorkflowCucumberTest \
-  -Dcucumber.features=src/test/resources/features/portfolio_bdi_memory.feature
+  -Dcucumber.features=src/test/resources/features/sme_overdraft_bdi_memory.feature
 ```
 
 Expected:
@@ -228,7 +228,7 @@ Run only the real follow-up response scenario:
 
 ```bash
 mvn test -Dtest=aldavrah.io.cucumber.AgenticWorkflowCucumberTest \
-  -Dcucumber.features=src/test/resources/features/portfolio_bdi_memory.feature \
+  -Dcucumber.features=src/test/resources/features/sme_overdraft_bdi_memory.feature \
   -Dcucumber.filter.name="SME overdraft advisor answers a follow-up question through GraphQL using agent memory"
 ```
 
@@ -256,4 +256,4 @@ Run all Cucumber features:
 mvn test -Dtest=aldavrah.io.cucumber.AgenticWorkflowCucumberTest
 ```
 
-The `agent_yaml_publication.feature`, `agent_workflow_query.feature`, and `sme_overdraft_workflow_graphql_execution.feature` use the local GraphQL endpoint. `sme_overdraft_mcp_gateway.feature` verifies the AgentGateway MCP route. `portfolio_bdi_workflow.feature` exercises direct framework workflow execution and GraphQL BDI execution for the SME overdraft BDI workflow. `portfolio_bdi_memory.feature` verifies persistent Postgres-backed agent memory.
+The `agent_yaml_publication.feature`, `agent_workflow_query.feature`, and `sme_overdraft_workflow_graphql_execution.feature` use the local GraphQL endpoint. `sme_overdraft_mcp_gateway.feature` verifies the AgentGateway MCP route. `sme_overdraft_bdi_workflow.feature` exercises direct framework workflow execution and GraphQL BDI execution for the SME overdraft BDI workflow. `sme_overdraft_bdi_memory.feature` verifies persistent Postgres-backed agent memory.

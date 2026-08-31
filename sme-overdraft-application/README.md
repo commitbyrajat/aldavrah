@@ -1,6 +1,6 @@
 # SME Overdraft Application
 
-Spring Boot 4 application for SME overdraft facility journeys, with Swagger/OpenAPI and an optional Infobip OpenAPI MCP adapter profile.
+Spring Boot 4 application for SME overdraft facility journeys, with Swagger/OpenAPI and a Docker-based OpenAPI-to-MCP bridge.
 
 ## Ports
 
@@ -26,16 +26,21 @@ Verify:
 curl -s http://localhost:8085/v3/api-docs
 ```
 
-## Run The MCP Adapter
+## Run The MCP Bridge
 
-Keep the SME API running on `8085`, then start a second process with the `mcp` Maven and Spring profiles:
+Keep the SME API running on `8085`, then start the OpenAPI-to-MCP Docker bridge on `8086`:
 
 ```bash
-cd sme-overdraft-application
-mvn spring-boot:run -Pmcp -Dspring-boot.run.arguments=--spring.profiles.active=mcp
+docker run --rm --name sme-overdraft-openapi-mcp \
+  --platform linux/amd64 \
+  -p 8086:3100 \
+  -e MCP_OPENAPI_SPEC=http://host.docker.internal:8085/v3/api-docs \
+  -e MCP_API_BASE_URL=http://host.docker.internal:8085 \
+  -e MCP_SERVER_NAME=sme-overdraft-openapi-mcp \
+  evilfreelancer/openapi-to-mcp:latest
 ```
 
-The MCP adapter reads:
+The bridge reads the Spring OpenAPI document from:
 
 ```text
 http://localhost:8085/v3/api-docs
@@ -47,6 +52,10 @@ and exposes:
 http://localhost:8086/mcp
 ```
 
+`MCP_INCLUDE_ENDPOINTS` is not required. The bridge includes all OpenAPI paths by default; set it only when you explicitly want to restrict the exported tools.
+
+Restart this container after changing the Spring endpoints or OpenAPI customizers. The bridge loads `/v3/api-docs` at startup.
+
 ## Run BDD Tests
 
 Run the overdraft application journey tests:
@@ -56,23 +65,34 @@ cd sme-overdraft-application
 mvn test
 ```
 
-Run only the OpenAPI MCP inspection test. The SME API must already be running on `8085`.
-
-```bash
-cd sme-overdraft-application
-mvn test -Pmcp -Dspring.profiles.active=mcp -Dcucumber.filter.tags=@mcp
-```
-
-The MCP BDD verifies that the generated tool list includes:
+The Docker bridge generates path-derived tool names:
 
 ```text
-login
-getapplication
-provideudyam
-providepersonaldetails
-uploadbankstatement
-completedocuments
+api_overdraft_applications_login
+api_overdraft_applications_applicationnumber
+api_overdraft_applications_applicationnumber_udyam
+api_overdraft_applications_applicationnumber_personal-details
+api_overdraft_applications_applicationnumber_bank-statements
+api_overdraft_applications_applicationnumber_complete-documents
 ```
+
+Run the end-to-end Aldavrah MCP BDDs from `../aldavrah-impl` after these services are up: SME API on `8085`, Docker MCP bridge on `8086`, AgentGateway on `4000`, enquer on `8081`, and processor connected to the same JobRunr and agent databases.
+
+```bash
+cd ../aldavrah-impl
+mvn -Dtest=aldavrah.io.cucumber.AgenticWorkflowCucumberTest \
+  -Dcucumber.features=src/test/resources/features/sme_overdraft_mcp_gateway.feature,src/test/resources/features/sme_overdraft_workflow_mcp_execution.feature \
+  test
+```
+
+Run the full Aldavrah BDD suite:
+
+```bash
+cd ../aldavrah-impl
+mvn test
+```
+
+The app-local `@mcp` Cucumber test still exercises the legacy Maven `mcp` profile and Infobip starter. Use the Docker bridge and `aldavrah-impl` BDDs above for the current MCP execution path.
 
 ## Inspect MCP Tools Directly
 
@@ -83,6 +103,26 @@ curl -s \
   -H 'Content-Type: application/json' \
   -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":"tools-list","method":"tools/list","params":{}}' \
+  http://localhost:8086/mcp
+```
+
+Execute login through the Docker MCP bridge:
+
+```bash
+curl -s \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":"login-call","method":"tools/call","params":{"name":"api_overdraft_applications_login","arguments":{"mobileNumber":"9876543210","panNumber":"ABCDE1234F"}}}' \
+  http://localhost:8086/mcp
+```
+
+Use the returned `applicationNumber` to fetch application status:
+
+```bash
+curl -s \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":"status-call","method":"tools/call","params":{"name":"api_overdraft_applications_applicationnumber","arguments":{"applicationNumber":"ODF-4ED19F0B88"}}}' \
   http://localhost:8086/mcp
 ```
 

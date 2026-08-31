@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Map;
 import junit.framework.TestCase;
 
-public class PortfolioAgentSmokeTest extends TestCase {
-    public void testPortfolioAgentConfigurationIsCoherent() throws Exception {
+public class SmeOverdraftAgentSmokeTest extends TestCase {
+    public void testSmeOverdraftAgentConfigurationIsCoherent() throws Exception {
         String agent = readResource("/agents/sme-overdraft-advisor.yaml");
         String rag = readResource("/rag/sme-overdraft-journey.yaml");
         String workflow = readResource("/workflows/sme-overdraft-bdi.yaml");
@@ -58,8 +58,8 @@ public class PortfolioAgentSmokeTest extends TestCase {
     }
 
     public void testDockerBackedAgentDependenciesAreReachable() throws Exception {
-        assertReachable("localhost", 5432);
-        assertReachable("localhost", 6333);
+        assertLocalPortReachable(5432);
+        assertLocalPortReachable(6333);
     }
 
     public void testAllWorkflowResourcesUseSmeOverdraftJourney() throws Exception {
@@ -79,15 +79,15 @@ public class PortfolioAgentSmokeTest extends TestCase {
     }
 
     private static String readResource(String path) throws IOException {
-        try (InputStream input = PortfolioAgentSmokeTest.class.getResourceAsStream(path)) {
+        try (InputStream input = SmeOverdraftAgentSmokeTest.class.getResourceAsStream(path)) {
             assertNotNull("Missing classpath resource " + path, input);
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 
-    private static void assertReachable(String host, int port) throws IOException {
+    private static void assertLocalPortReachable(int port) throws IOException {
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(host, port), 2_000);
+            socket.connect(new InetSocketAddress("localhost", port), 2_000);
         }
     }
 }

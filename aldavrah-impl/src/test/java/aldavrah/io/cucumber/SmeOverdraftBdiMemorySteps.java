@@ -34,12 +34,15 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.LockSupport;
+import java.util.stream.Stream;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-public class PortfolioBdiMemorySteps {
+public class SmeOverdraftBdiMemorySteps {
     static {
         loadContainerEnvironment();
     }
@@ -49,28 +52,24 @@ public class PortfolioBdiMemorySteps {
 
     private final AldavrahProperties properties = AldavrahProperties.fromClasspathApplicationYaml();
     private final RecordingChatModel chatModel = new RecordingChatModel();
-    private DataSource jobRunrDataSource;
     private DataSource agentDataSource;
     private AldavrahJobRunr jobRunr;
     private AldavrahQdrantRagClient ragClient;
     private AldavrahTelemetry telemetry;
     private AldavrahPostgresChatMemoryStore memoryStore;
     private String memoryId;
-    private String graphQlAgentId;
-    private String initialRecommendation;
     private String followUpRecommendation;
 
-    @Given("the portfolio advisor declares Postgres memory")
     @Given("the SME overdraft advisor declares Postgres memory")
-    public void thePortfolioAdvisorDeclaresPostgresMemory() {
-        Map<String, Object> yaml = loadYaml("/agents/sme-overdraft-advisor.yaml");
+    public void theSmeOverdraftAdvisorDeclaresPostgresMemory() {
+        Map<String, Object> yaml = loadAdvisorYaml();
         Map<String, Object> advisor = mapAt(mapAt(yaml, "agents"), "sme-overdraft-advisor");
         assertEquals("postgres", stringAt(mapAt(advisor, "memory"), "type"));
     }
 
     @Given("the Aldavrah agent memory database is ready")
     public void theAldavrahAgentMemoryDatabaseIsReady() throws SQLException {
-        jobRunrDataSource = AldavrahPostgresDataSourceFactory.create(properties.persistence());
+        DataSource jobRunrDataSource = AldavrahPostgresDataSourceFactory.create(properties.persistence());
         agentDataSource = AldavrahPostgresDataSourceFactory.create(new AldavrahProperties.Persistence(
                 "postgres",
                 properties.agentDb().jdbcUrl(),
@@ -92,9 +91,8 @@ public class PortfolioBdiMemorySteps {
         ), System.getenv(), System.getProperties()));
     }
 
-    @Given("market research is available for the memory workflow")
     @Given("SME overdraft journey knowledge is available for the memory workflow")
-    public void marketResearchIsAvailableForTheMemoryWorkflow() {
+    public void smeOverdraftJourneyKnowledgeIsAvailableForTheMemoryWorkflow() {
         ragClient = new AldavrahQdrantRagClient(properties.rag().qdrant());
         ragClient.index(
                 "memory-bdd-sme-overdraft",
@@ -102,9 +100,8 @@ public class PortfolioBdiMemorySteps {
                 List.of(0.12f, 0.48f, 0.31f, 0.09f));
     }
 
-    @When("the portfolio BDI workflow runs twice with the same memory id")
     @When("the SME overdraft BDI workflow runs twice with the same memory id")
-    public void thePortfolioBdiWorkflowRunsTwiceWithTheSameMemoryId() {
+    public void theSmeOverdraftBdiWorkflowRunsTwiceWithTheSameMemoryId() {
         invoke("memory-test-marker-one", "application ODF-MEM-1001 for UDYAM-KA-12-1234567 has one statement uploaded");
         assertEquals(2, memoryStore.getMessages(memoryId).size());
         invoke("memory-test-marker-two", "the applicant is asking which document remains before submission");
@@ -112,7 +109,7 @@ public class PortfolioBdiMemorySteps {
 
     @When("I ask an initial question and then a follow-up through GraphQL using the same agent id")
     public void iAskAnInitialQuestionAndThenAFollowUpThroughGraphQlUsingTheSameAgentId() throws Exception {
-        graphQlAgentId = publishPortfolioBdiWorkflow();
+        String graphQlAgentId = publishSmeOverdraftBdiWorkflow();
         memoryId = graphQlAgentId;
         memoryStore.deleteMessages(memoryId);
         String initialQuery = """
@@ -124,7 +121,7 @@ public class PortfolioBdiMemorySteps {
                 What should I do next? Acknowledge the pending 5555666677778888 bank statement.
                 """;
         String initialThreadId = submitAgentQuery(graphQlAgentId, initialQuery);
-        initialRecommendation = pollThreadUntilCompleted(initialThreadId);
+        String initialRecommendation = pollThreadUntilCompleted(initialThreadId);
         assertTrue("Expected first real advisor response", initialRecommendation != null && !initialRecommendation.isBlank());
         assertEquals(2, memoryStore.getMessages(memoryId).size());
 
@@ -150,9 +147,8 @@ public class PortfolioBdiMemorySteps {
         assertTrue(secondPrompt.contains("AI: memory-response-1"));
     }
 
-    @Then("the follow-up answer uses the remembered portfolio constraints")
     @Then("the follow-up answer uses the remembered SME overdraft constraints")
-    public void theFollowUpAnswerUsesTheRememberedPortfolioConstraints() {
+    public void theFollowUpAnswerUsesTheRememberedSmeOverdraftConstraints() {
         assertTrue("Expected real follow-up response", followUpRecommendation != null && !followUpRecommendation.isBlank());
         String lower = followUpRecommendation.toLowerCase();
         assertTrue("Expected follow-up to remember the application number. Response: " + followUpRecommendation,
@@ -163,9 +159,8 @@ public class PortfolioBdiMemorySteps {
                 lower.contains("pending") || lower.contains("statement"));
     }
 
-    @Then("the portfolio advisor memory is persisted in Postgres")
     @Then("the SME overdraft advisor memory is persisted in Postgres")
-    public void thePortfolioAdvisorMemoryIsPersistedInPostgres() throws SQLException {
+    public void theSmeOverdraftAdvisorMemoryIsPersistedInPostgres() throws SQLException {
         List<ChatMessage> messages = memoryStore.getMessages(memoryId);
         assertEquals(4, messages.size());
         try (var connection = agentDataSource.getConnection();
@@ -207,14 +202,7 @@ public class PortfolioBdiMemorySteps {
         assertEquals(memoryId, result.result().get("memoryId"));
     }
 
-    private String invokeWith(AldavrahChatModel model, Map<String, Object> input) {
-        var result = invokeResult(model, input);
-        assertEquals("postgres", result.result().get("memoryType"));
-        assertEquals(memoryId, result.result().get("memoryId"));
-        return String.valueOf(result.result().get("recommendation"));
-    }
-
-    private static String publishPortfolioBdiWorkflow() throws Exception {
+    private static String publishSmeOverdraftBdiWorkflow() throws Exception {
         String query = """
                 mutation PublishAgentYaml($input: AgentYamlPublicationInput!) {
                   publishAgentYaml(input: $input) {
@@ -228,7 +216,7 @@ public class PortfolioBdiMemorySteps {
         Map<String, Object> response = postGraphQl(query, Map.of(
                 "input", Map.of(
                         "sourcePath", "workflows/sme-overdraft-bdi.yaml",
-                        "yaml", readResourceText("/workflows/sme-overdraft-bdi.yaml"))));
+                        "yaml", readWorkflowResourceText())));
         Map<String, Object> publication = mapAt(mapAt(response, "data"), "publishAgentYaml");
         assertEquals("sme-overdraft-bdi", stringAt(publication, "name"));
         assertEquals("bdi", stringAt(publication, "pattern"));
@@ -253,7 +241,7 @@ public class PortfolioBdiMemorySteps {
         Map<String, Object> thread = mapAt(mapAt(response, "data"), "submitAgentQuery");
         assertEquals(agentId, stringAt(thread, "agentId"));
         assertEquals("SCHEDULED", stringAt(thread, "status"));
-        assertTrue("Expected JobRunr job id", !stringAt(thread, "jobId").isBlank());
+        assertFalse("Expected JobRunr job id", stringAt(thread, "jobId").isBlank());
         return stringAt(thread, "threadId");
     }
 
@@ -280,7 +268,7 @@ public class PortfolioBdiMemorySteps {
             if ("FAILED".equals(status)) {
                 throw new AssertionError("Agent query failed: " + stringAt(thread, "error"));
             }
-            Thread.sleep(1_000);
+            awaitNextPoll();
         }
         throw new AssertionError("Timed out waiting for thread " + threadId);
     }
@@ -292,7 +280,7 @@ public class PortfolioBdiMemorySteps {
         assertEquals(200, response.statusCode());
         Map<String, Object> responseBody = JSON.readValue(response.body(), new TypeReference<>() {
         });
-        assertTrue("GraphQL returned errors: " + response.body(), !responseBody.containsKey("errors"));
+        assertFalse("GraphQL returned errors: " + response.body(), responseBody.containsKey("errors"));
         return responseBody;
     }
 
@@ -314,8 +302,9 @@ public class PortfolioBdiMemorySteps {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> loadYaml(String resourcePath) {
-        try (InputStream input = PortfolioBdiMemorySteps.class.getResourceAsStream(resourcePath)) {
+    private static Map<String, Object> loadAdvisorYaml() {
+        String resourcePath = "/agents/sme-overdraft-advisor.yaml";
+        try (InputStream input = SmeOverdraftBdiMemorySteps.class.getResourceAsStream(resourcePath)) {
             assertNotNull("Missing classpath resource " + resourcePath, input);
             Object loaded = new Yaml().load(input);
             assertTrue("Expected YAML mapping in " + resourcePath, loaded instanceof Map<?, ?>);
@@ -325,8 +314,9 @@ public class PortfolioBdiMemorySteps {
         }
     }
 
-    private static String readResourceText(String resourcePath) {
-        try (InputStream input = PortfolioBdiMemorySteps.class.getResourceAsStream(resourcePath)) {
+    private static String readWorkflowResourceText() {
+        String resourcePath = "/workflows/sme-overdraft-bdi.yaml";
+        try (InputStream input = SmeOverdraftBdiMemorySteps.class.getResourceAsStream(resourcePath)) {
             assertNotNull("Missing classpath resource " + resourcePath, input);
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
@@ -377,10 +367,17 @@ public class PortfolioBdiMemorySteps {
     }
 
     private static Path findContainerEnvFile() {
-        return List.of(Path.of("..", "containers", ".env"), Path.of("containers", ".env")).stream()
+        return Stream.of(Path.of("..", "containers", ".env"), Path.of("containers", ".env"))
                 .filter(Files::isRegularFile)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private static void awaitNextPoll() throws InterruptedException {
+        LockSupport.parkNanos(Duration.ofSeconds(1).toNanos());
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Interrupted while polling");
+        }
     }
 
     private static void setIfAbsent(String key, String value) {

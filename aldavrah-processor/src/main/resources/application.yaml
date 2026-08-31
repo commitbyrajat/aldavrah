@@ -22,7 +22,7 @@ aldavrah:
     qdrant:
       url: http://localhost:6333
       grpc-port: 6334
-      collection: market_research
+      collection: sme_overdraft_journey
       vector-size: 4
   telemetry:
     enabled: true

@@ -40,13 +40,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-public class PortfolioBdiWorkflowSteps {
+public class SmeOverdraftBdiWorkflowSteps {
     static {
         loadContainerEnvironment();
     }
@@ -87,13 +88,12 @@ public class PortfolioBdiWorkflowSteps {
 
     @Given("JobRunr is initialized with Postgres")
     public void jobrunrIsInitializedWithPostgres() {
-        jobRunr = AldavrahJobRunr.initialize(properties, dataSource);
+        jobRunr = AldavrahJobRunr.initializeScheduler(properties, dataSource);
         assertTrue(jobRunr.totalJobs() >= 0);
     }
 
-    @Given("market research is indexed in Qdrant")
     @Given("SME overdraft journey knowledge is indexed in Qdrant")
-    public void marketResearchIsIndexedInQdrant() {
+    public void smeOverdraftJourneyKnowledgeIsIndexedInQdrant() {
         ragClient = new AldavrahQdrantRagClient(properties.rag().qdrant());
         ragClient.index(
                 "sme-overdraft-journey",
@@ -113,17 +113,15 @@ public class PortfolioBdiWorkflowSteps {
         assertHttpOk(properties.rag().qdrant().url() + "/collections");
     }
 
-    @Given("Qdrant contains the market research collection")
     @Given("Qdrant contains the SME overdraft journey collection")
-    public void qdrantContainsTheMarketResearchCollection() {
+    public void qdrantContainsTheSmeOverdraftJourneyCollection() {
         try (AldavrahQdrantRagClient ignored = new AldavrahQdrantRagClient(properties.rag().qdrant())) {
             qdrantPointCountBefore = qdrantPointCount();
         }
     }
 
-    @Given("the portfolio BDI workflow resource is loaded")
     @Given("the SME overdraft BDI workflow resource is loaded")
-    public void thePortfolioBdiWorkflowResourceIsLoaded() {
+    public void theSmeOverdraftBdiWorkflowResourceIsLoaded() {
         workflowResource = loadYaml("/workflows/sme-overdraft-bdi.yaml");
         assertNotNull(workflowResource);
     }
@@ -137,9 +135,8 @@ public class PortfolioBdiWorkflowSteps {
         assertEquals("bdi", stringAt(mapAt(workflowResource, "spec"), "pattern"));
     }
 
-    @Then("the workflow resource should reference existing advisor and market research resources")
     @Then("the workflow resource should reference existing advisor and SME journey resources")
-    public void theWorkflowResourceShouldReferenceExistingAdvisorAndMarketResearchResources() {
+    public void theWorkflowResourceShouldReferenceExistingAdvisorAndSmeJourneyResources() {
         Map<String, Object> spec = mapAt(workflowResource, "spec");
         Map<String, Object> patternConfig = mapAt(spec, "patternConfig");
 
@@ -184,24 +181,21 @@ public class PortfolioBdiWorkflowSteps {
         assertEquals("application-submitted", stringAt(mapAt(mapAt(patternConfig, "execution"), "stopWhen"), "type"));
     }
 
-    @When("the portfolio BDI workflow runs for a concentrated portfolio")
     @When("the SME overdraft BDI workflow runs for an application intake")
-    public void thePortfolioBdiWorkflowRunsForAConcentratedPortfolio() {
-        runPortfolioWorkflow("sme-overdraft-bdi");
+    public void theSmeOverdraftBdiWorkflowRunsForAnApplicationIntake() {
+        runSmeOverdraftWorkflow("sme-overdraft-bdi");
     }
 
-    @When("the portfolio BDI workflow resource runs for a concentrated portfolio")
     @When("the SME overdraft BDI workflow resource runs for an application intake")
-    public void thePortfolioBdiWorkflowResourceRunsForAConcentratedPortfolio() {
+    public void theSmeOverdraftBdiWorkflowResourceRunsForAnApplicationIntake() {
         if (selectedDesires.isEmpty()) {
             theWorkflowResourceShouldSelectTheTopDesiresByPriority(3);
         }
-        runPortfolioWorkflow(stringAt(mapAt(workflowResource, "metadata"), "name"));
+        runSmeOverdraftWorkflow(stringAt(mapAt(workflowResource, "metadata"), "name"));
     }
 
-    @When("I enqueue the portfolio BDI workflow through GraphQL")
     @When("I enqueue the SME overdraft BDI workflow through GraphQL")
-    public void iEnqueueThePortfolioBdiWorkflowThroughGraphQl() throws Exception {
+    public void iEnqueueTheSmeOverdraftBdiWorkflowThroughGraphQl() throws Exception {
         String query = """
                 mutation EnqueuePortfolioWorkflow($input: WorkflowSubmissionInput!) {
                   enqueuePortfolioWorkflow(input: $input) {
@@ -235,7 +229,7 @@ public class PortfolioBdiWorkflowSteps {
         assertTrue("Expected scheduled JobRunr job id", graphQlBdiJobId != null && !graphQlBdiJobId.isBlank());
     }
 
-    private void runPortfolioWorkflow(String workflowName) {
+    private void runSmeOverdraftWorkflow(String workflowName) {
         InvocationService invocationService = new AldavrahBdiWorkflowInvocationService(
                 chatModel,
                 ragClient,
@@ -257,9 +251,8 @@ public class PortfolioBdiWorkflowSteps {
         llmInvoked = Boolean.TRUE.equals(result.result().get("llmInvoked"));
     }
 
-    @Then("the workflow should recommend reducing concentration risk")
     @Then("the workflow should recommend the next overdraft application action")
-    public void theWorkflowShouldRecommendReducingConcentrationRisk() {
+    public void theWorkflowShouldRecommendTheNextOverdraftApplicationAction() {
         assertTrue("Expected the Aldavrah BDI workflow to invoke the configured LLM", llmInvoked);
         assertTrue("Expected non-empty LLM recommendation", recommendation != null && !recommendation.isBlank());
         String lower = recommendation.toLowerCase();
@@ -269,7 +262,7 @@ public class PortfolioBdiWorkflowSteps {
     @Then("GraphQL returns a BDI workflow request id")
     public void graphQlReturnsABdiWorkflowRequestId() {
         assertNotNull(graphQlBdiRequestId);
-        UUID.fromString(graphQlBdiRequestId);
+        assertEquals(graphQlBdiRequestId, UUID.fromString(graphQlBdiRequestId).toString());
         assertTrue("Expected scheduled JobRunr job id", graphQlBdiJobId != null && !graphQlBdiJobId.isBlank());
     }
 
@@ -299,21 +292,20 @@ public class PortfolioBdiWorkflowSteps {
             if ("FAILED".equals(status)) {
                 throw new AssertionError("GraphQL BDI workflow failed: " + stringAt(request, "error"));
             }
-            Thread.sleep(1_000);
+            awaitNextPoll();
         }
         throw new AssertionError("Timed out waiting for GraphQL BDI workflow request " + graphQlBdiRequestId);
     }
 
-    @Then("Qdrant should contain newly indexed market research for the BDI request")
     @Then("Qdrant should contain newly indexed SME overdraft knowledge for the BDI request")
-    public void qdrantShouldContainNewlyIndexedMarketResearchForTheBdiRequest() throws Exception {
+    public void qdrantShouldContainNewlyIndexedSmeOverdraftKnowledgeForTheBdiRequest() throws Exception {
         long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
         while (System.nanoTime() < deadline) {
             qdrantPointCountAfter = qdrantPointCount();
             if (qdrantPointCountAfter > qdrantPointCountBefore) {
                 return;
             }
-            Thread.sleep(1_000);
+            awaitNextPoll();
         }
         throw new AssertionError("Expected Qdrant point count to increase after BDI execution. before="
                 + qdrantPointCountBefore + " after=" + qdrantPointCountAfter);
@@ -363,7 +355,7 @@ public class PortfolioBdiWorkflowSteps {
                     && response.body().contains("\"result\":[{")) {
                 return;
             }
-            Thread.sleep(1_000);
+            awaitNextPoll();
         }
         throw new AssertionError(metricName + " was not visible through Grafana's Prometheus datasource");
     }
@@ -377,7 +369,7 @@ public class PortfolioBdiWorkflowSteps {
             if (response.statusCode() == 200 && response.body().contains("\"rootServiceName\":\"aldavrah-impl\"")) {
                 return;
             }
-            Thread.sleep(1_000);
+            awaitNextPoll();
         }
         throw new AssertionError("aldavrah-impl traces were not visible through Grafana's Tempo datasource");
     }
@@ -439,7 +431,7 @@ public class PortfolioBdiWorkflowSteps {
 
     @SuppressWarnings("unchecked")
     private static Map<String, Object> loadYaml(String resourcePath) {
-        try (InputStream input = PortfolioBdiWorkflowSteps.class.getResourceAsStream(resourcePath)) {
+        try (InputStream input = SmeOverdraftBdiWorkflowSteps.class.getResourceAsStream(resourcePath)) {
             assertNotNull("Missing classpath resource " + resourcePath, input);
             Object loaded = new Yaml().load(input);
             assertTrue("Expected YAML mapping in " + resourcePath, loaded instanceof Map<?, ?>);
@@ -450,7 +442,7 @@ public class PortfolioBdiWorkflowSteps {
     }
 
     private static String readResourceText(String resourcePath) {
-        try (InputStream input = PortfolioBdiWorkflowSteps.class.getResourceAsStream(resourcePath)) {
+        try (InputStream input = SmeOverdraftBdiWorkflowSteps.class.getResourceAsStream(resourcePath)) {
             assertNotNull("Missing classpath resource " + resourcePath, input);
             return new String(input.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
@@ -539,6 +531,13 @@ public class PortfolioBdiWorkflowSteps {
         try {
             closeable.close();
         } catch (Exception ignored) {
+        }
+    }
+
+    private static void awaitNextPoll() throws InterruptedException {
+        LockSupport.parkNanos(Duration.ofSeconds(1).toNanos());
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Interrupted while polling");
         }
     }
 }
